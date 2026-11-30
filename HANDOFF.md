@@ -1,5 +1,17 @@
 # Handoff: SGI website, Phase 1
 
+## 30 Nov 2026: the business cards are electric blue
+
+Daniel asked for the "One relationship. Three specialists." cards in electric blue instead of
+the black glass of 26 Nov. Same glass and marks (`src/components/Scene.astro`, block "Electric
+glass"): the body is the brand's electric blue, a touch deeper at the bottom; done marks are
+white water with a breath of each business's blue; text is white, quiet text 90% white.
+On blue a dimmer white drops under 4.5:1, so quiet text stays near white. Measured against
+the pixels behind each label, every label is at least 5.0:1 on desktop and phone. Reduce
+Transparency makes the card solid electric; Increase Contrast a deeper solid blue with a
+white edge and all-white text. Test: "the business cards are electric blue glass with white
+text".
+
 ## 25 Nov 2026: changes from Daniel's meeting with Sam (24 Nov, Fathom recording)
 
 Sam reviewed the live preview, was happy with the design, and asked for these (items 1 to 6

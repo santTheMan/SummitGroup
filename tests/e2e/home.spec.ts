@@ -334,6 +334,21 @@ test.describe('SGI home page', () => {
     expect(look.pressable).toBe(0);
   });
 
+  test('the business cards are electric blue glass with white text', async ({ page }) => {
+    // Daniel, 30 Nov: electric blue instead of the black glass of 26 Nov
+    const desktop = isDesktop(page);
+    const card = page.locator(desktop ? '[data-stage] .card' : '.feat-inline .card').first();
+    await card.scrollIntoViewIfNeeded();
+    const look = await card.evaluate((c) => ({
+      body: getComputedStyle(c).backgroundImage,
+      name: getComputedStyle(c.querySelector('.card-name')!).color,
+      label: getComputedStyle(c.querySelector('.card-label')!).color,
+    }));
+    expect(look.body).toContain('rgba(28, 90, 206');
+    expect(look.name).toBe('rgb(255, 255, 255)');
+    expect(look.label).toBe('rgba(255, 255, 255, 0.9)');
+  });
+
   test('marks previews noindex by default', async ({ page }) => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   });
