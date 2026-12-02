@@ -11,7 +11,12 @@ become that slider, then for phones too. Ported to plain TypeScript in `src/scri
   the ends; released, it lands on the nearest link and goes there. No lens where no link applies.
 - **Phones (up to 56.25rem):** a glass tab bar fixed to the foot of the screen (`[data-tabbar]` in
   `Nav.astro`), icon over label, same lens. "Our businesses" goes to the section. The footer has
-  extra bottom padding to clear it. The top bar keeps the logo and the menu button for now.
+  extra bottom padding to clear it.
+- **Phone menu button removed (2 Dec, later the same day):** Daniel asked for it to go. The burger
+  and its drop-down sheet are deleted (`Nav.astro`, `initSheet` in `ui.ts`, `menuLabel` in
+  `site.ts`). The phone top bar is a small centred capsule with only the logo; the tab bar is the
+  only navigation. The three businesses no longer have their own links on phones: "Our
+  businesses" goes to the section that holds all three.
 - **How it works:** the lens holds a blue copy of the row (cloned, stripped of ids, hrefs and data
   attributes, inert); the ink link beneath is cut away with a `clip-path`. That also removes it
   from hit-testing, so presses are resolved by position and a tap on the link under the lens is

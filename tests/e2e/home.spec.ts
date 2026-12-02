@@ -655,10 +655,9 @@ test.describe('reduced motion', () => {
     await page.goto('/');
     const t = await page.evaluate(() => ({
       panel: getComputedStyle(document.querySelector('.biz-panel')!).transform,
-      sheet: getComputedStyle(document.querySelector('.sheet')!).transform,
       answer: getComputedStyle(document.querySelector('.answer[hidden]')!).transform,
     }));
-    expect(t).toEqual({ panel: 'none', sheet: 'none', answer: 'none' });
+    expect(t).toEqual({ panel: 'none', answer: 'none' });
   });
 });
 
@@ -732,7 +731,6 @@ test.describe('header navigation', () => {
         bar: filter(document.querySelector('.pill'), '::before'),
         barRing: getComputedStyle(document.querySelector('.pill')!, '::after').backgroundImage,
         lens: [...document.querySelectorAll('.nav-lens, .nav-lens *')].map((el) => filter(el)),
-        burger: filter(document.querySelector('[data-burger]')),
         buttons: [...document.querySelectorAll('.button:not(.button--primary)')].map((b) => `${filter(b)}|${filter(b, '::before')}`),
         primary: [...document.querySelectorAll('.button--primary')].map((b) => `${filter(b)}|${getComputedStyle(b).backgroundColor}`),
         chips: [...document.querySelectorAll('[data-need]')].map((c) => filter(c)),
@@ -745,7 +743,6 @@ test.describe('header navigation', () => {
     // Never glass on glass: the slider's lens on the bar is drawn, not another glass layer
     expect(g.lens.length).toBeGreaterThan(4);
     for (const f of g.lens) expect(f).toBe('none');
-    expect(g.burger).toBe('none');
     // Buttons and chips are transparent glass at rest: the page behind them shows through.
     // The frosted buttons are LiquidButton's (26 Nov): in Chromium the backdrop is warped by
     // #liquid-glass; elsewhere they keep a frosted blur.
@@ -914,28 +911,21 @@ test.describe('header navigation', () => {
     }
   });
 
-  test('small screens: the menu opens, closes with Escape and returns focus', async ({ page }) => {
+  test('small screens: no menu button; the top bar is the logo and the tab bar carries the links', async ({ page }) => {
+    // Daniel, 2 Dec: "remove the menu button on phones"
     await page.goto('/');
-    test.skip(isDesktop(page), 'menu toggle is for small screens');
-    const toggle = page.getByRole('button', { name: 'Menu' });
-    await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    const nav = page.getByRole('navigation', { name: 'Site menu' });
-    await expect(nav).toBeHidden();
-
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(nav.getByRole('link', { name: 'How we work' })).toBeVisible();
-    // No booking button in the phone menu (Daniel, 24 Nov 2026)
-    await expect(nav.getByRole('link', { name: /partner with us/i })).toHaveCount(0);
-
-    await page.keyboard.press('Escape');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toBeFocused();
-
-    await toggle.click();
-    await nav.getByRole('link', { name: 'How we work' }).click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('[data-burger], [data-sheet]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0);
+    test.skip(isDesktop(page), 'small screens');
+    const { width } = page.viewportSize()!;
+    const pill = (await page.locator('[data-nav] .pill').boundingBox())!;
+    const logo = (await page.locator('.nav-brand').boundingBox())!;
+    // A capsule that hugs the logo, centred
+    expect(Math.abs(pill.x + pill.width / 2 - width / 2)).toBeLessThan(2);
+    expect(pill.width).toBeLessThan(logo.width + 48);
+    expect(logo.height).toBeGreaterThanOrEqual(44);
+    // Every section is still one tap away
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'How we work' }).click();
     await expect(page.locator('#how-we-work')).toBeInViewport();
     await expect(page).not.toHaveURL(/#/);
   });
