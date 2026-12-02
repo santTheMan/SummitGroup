@@ -3,8 +3,9 @@
  * Header: a floating pill centred at the top of the screen, holding the logo,
  * the "Our businesses" fold-out and the section links (no booking button: the
  * page's own calls to action carry that). A Liquid Glass capsule over the
- * page; on small screens it keeps only the logo, and the links move to a tab bar
- * at the foot of the screen (the menu button and its sheet went on 2 Dec 2026).
+ * page; on small screens it keeps the logo and a menu button, and the sheet
+ * opens beneath it. The sheet carries no booking button either (Daniel removed
+ * it on 24 Nov 2026): it holds only the businesses and the section links.
  * Selection (1 Dec 2026, Daniel's pick): the "Liquid Glass Tab Bar" slider he sent,
  * ported in src/scripts/nav-slider.ts. A lens marks the section you are reading and
  * shows its link in electric blue; press and it lifts into glass, drag and it follows
@@ -12,9 +13,9 @@
  * UI's "Waterline" water drop, src/scripts/liquid-nav.ts, no longer loaded.)
  * Material (23 Nov 2026, to Apple's Liquid Glass guidance): the header is the
  * navigation layer, so it is the glass. The bar, the "Our businesses" fold-out
- * and the phone tab bar are Regular glass (tokens.css --glass-*); the
- * menu materializes as it opens. What sits on the bar (the selection) uses
- * fills, never glass on glass, and the selection lifts into a glass
+ * and the small-screen sheet are Regular glass (tokens.css --glass-*); the
+ * menus materialize as they open. What sits on the bar (the selection, the menu
+ * button) uses fills, never glass on glass, and the selection lifts into a glass
  * lens only while pressed. A scroll edge effect softens content passing under it.
  * Emil's details: the fold-out grows from its trigger and closes faster than it
  * opens, links and buttons press in, hover effects only on devices that hover.
@@ -98,20 +99,39 @@ const ico = (id: string) => linkIcon[id];
       }
     </nav>
 
+    <button
+      class="burger"
+      type="button"
+      aria-expanded="false"
+      aria-controls="nav-sheet"
+      aria-label={navigation.menuLabel}
+      data-burger
+    >
+      <Icon name="menu" class="burger-open" />
+      <Icon name="close" class="burger-close" />
+    </button>
+
+    <nav class="sheet" id="nav-sheet" aria-label="Site menu" data-sheet>
+      <p class="k sheet-k">{navigation.businessesLabel}</p>
+      {
+        businesses.map((b) => (
+          <a href={`#business-${b.id}`}>
+            {b.name}
+            <small>{b.role}</small>
+          </a>
+        ))
+      }
+      <hr />
+      {
+        navigation.links.map((link) => (
+          <a href={link.href}>
+            {link.label}
+            <Icon name="arrow" size={16} />
+          </a>
+        ))
+      }
+    </nav>
   </div>
-  <!-- Phones: the slider as a tab bar at the foot of the screen (Daniel, 1 Dec 2026) -->
-  <nav class="tabbar" aria-label="Sections" data-tabbar>
-    {
-      [{ label: navigation.businessesLabel, href: '#businesses' }, ...navigation.links].map((link) => (
-        <a class="tab" href={link.href} data-tab-item={link.href.slice(1)}>
-          <span class="nv-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" set:html={ico(link.href.slice(1))?.d} />
-          </span>
-          {link.label}
-        </a>
-      ))
-    }
-  </nav>
 </header>
 
 <style>
@@ -308,7 +328,8 @@ const ico = (id: string) => linkIcon[id];
 
   /* Content sits above the bar's glass */
   .nav-brand,
-  .nav-links {
+  .nav-links,
+  .burger {
     position: relative;
     z-index: 1;
   }
@@ -317,8 +338,8 @@ const ico = (id: string) => linkIcon[id];
      over the glass inside it. It doubles as the hairline border under Reduce
      Transparency and Increase Contrast. */
   .pill::after,
-  .tabbar::after,
-  .biz-panel::after {
+  .biz-panel::after,
+  .sheet::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -458,35 +479,150 @@ const ico = (id: string) => linkIcon[id];
     color: var(--ci);
   }
 
-  @media (max-width: 56.25rem) {
-    /* Just the logo now (the menu button went on 2 Dec; the tab bar carries the links) */
-    .pill {
-      padding: 0 1.125rem;
-    }
+  /* The menu button sits on the glass bar, so it is a plain symbol with a fill when
+     pressed or open (never glass on glass) */
+  .burger {
+    display: none;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-left: auto;
+    border-radius: 999px;
+    transition:
+      background-color 150ms ease,
+      transform var(--press) var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+  }
 
-    .nav-brand {
-      margin-right: 0;
+  .burger:active,
+  .burger[aria-expanded='true'] {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+
+  .burger:active {
+    transform: scale(0.97);
+  }
+
+  .burger :global(.burger-close),
+  .burger[aria-expanded='true'] :global(.burger-open) {
+    display: none;
+  }
+
+  .burger[aria-expanded='true'] :global(.burger-close) {
+    display: block;
+  }
+
+  .sheet {
+    display: none;
+  }
+
+  @media (max-width: 56.25rem) {
+    .pill {
+      width: 100%;
+      max-width: 34rem;
+      padding-right: 0.4375rem;
     }
 
     .nav-links {
       display: none;
     }
 
-    /* The logo link is a full 44px tap target */
+    .burger {
+      display: grid;
+    }
+
+    /* Without JavaScript the menu button can't open anything: hide it (every
+       section is on this one page, and the footer repeats the links) */
+    :global(.no-js) .burger {
+      display: none;
+    }
+
+    /* The logo link is a full 44px tap target, like the menu button */
     .nav-brand {
       align-items: center;
       min-height: 2.75rem;
     }
 
+    /* QA, 24 Nov: on a phone held sideways the sheet is taller than the screen, so it
+       scrolls inside itself (and never scrolls the page behind it) */
+    .sheet {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 0.5rem);
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100dvh - var(--nav-h) - 2rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 0.5rem;
+      border-radius: 28px;
+      background: var(--glass-sheen), linear-gradient(180deg, rgb(255 255 255 / 0.66), rgb(255 255 255 / 0.5));
+      box-shadow: var(--glass-thick), var(--glass-shadow-large);
+      -webkit-backdrop-filter: blur(0px) saturate(1) brightness(1);
+      backdrop-filter: blur(0px) saturate(1) brightness(1);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-6px) scale(0.97);
+      transform-origin: top center;
+      transition:
+        opacity 150ms ease,
+        transform 150ms var(--ease-out),
+        backdrop-filter 150ms ease,
+        -webkit-backdrop-filter 150ms ease,
+        visibility 150ms;
+    }
+
+    .sheet[data-open] {
+      -webkit-backdrop-filter: var(--glass-blur-large);
+      backdrop-filter: var(--glass-blur-large);
+      opacity: 1;
+      visibility: visible;
+      transform: none;
+      transition-duration: 240ms;
+    }
+
+    .sheet-k {
+      padding: 0.75rem 0.75rem 0.25rem;
+    }
+
+    .sheet a {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.8rem 0.875rem;
+      border-radius: 20px;
+      font-size: 0.9375rem;
+    }
+
+    .sheet a small {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    .sheet hr {
+      width: calc(100% - 1.5rem);
+      margin: 0.25rem auto;
+      border: 0;
+      border-top: 1px solid var(--rule);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .nav-link {
+    .nav-link,
+    .burger {
       transition: none;
     }
 
+    .burger:active {
+      transform: none;
+    }
+
     /* The menus fade in where they are; no rise or grow. The caret flips without turning. */
-    .biz-panel {
+    .biz-panel,
+    .sheet {
       transform: none;
     }
 
@@ -498,14 +634,16 @@ const ico = (id: string) => linkIcon[id];
   /* Reduce Transparency: the glass turns frostier and hides more of what is behind */
   @media (prefers-reduced-transparency: reduce) {
     .pill::before,
-    .biz-panel {
+    .biz-panel,
+    .sheet {
       background: var(--paper);
       -webkit-backdrop-filter: none !important;
       backdrop-filter: none !important;
     }
 
     .pill::after,
-    .biz-panel::after {
+    .biz-panel::after,
+    .sheet::after {
       background: var(--rule);
     }
 
@@ -517,12 +655,14 @@ const ico = (id: string) => linkIcon[id];
   /* Increase Contrast: near-solid glass with a defined, contrasting border */
   @media (prefers-contrast: more) {
     .pill::before,
-    .biz-panel {
+    .biz-panel,
+    .sheet {
       background: var(--paper);
     }
 
     .pill::after,
-    .biz-panel::after {
+    .biz-panel::after,
+    .sheet::after {
       background: var(--ink);
     }
 
@@ -536,126 +676,5 @@ const ico = (id: string) => linkIcon[id];
 
   .nv-ico :global(.nv-door) {
     fill: transparent;
-  }
-  /* ---------- The phone tab bar: the slider at the foot of the screen (1 Dec 2026) ----------
-     The component's own shape: a glass capsule, an icon over a label for each section, and
-     the lens (nav-slider.ts) marking the one being read. Shown where the header's links
-     are folded into the menu button. Frostier than the header's glass, because the whole
-     page scrolls beneath it. */
-  .tabbar {
-    display: none;
-  }
-
-  @media (max-width: 56.25rem) {
-    .tabbar {
-      position: fixed;
-      left: 50%;
-      bottom: calc(0.75rem + env(safe-area-inset-bottom));
-      translate: -50% 0;
-      isolation: isolate;
-      display: flex;
-      align-items: center;
-      box-sizing: border-box;
-      width: calc(100% - 2 * var(--gutter));
-      max-width: 34rem;
-      height: 3.75rem;
-      padding: 0 0.3125rem;
-      border-radius: 999px;
-      box-shadow:
-        0 0 0 0.5px rgb(7 27 52 / 0.08),
-        0 14px 36px -12px rgb(7 27 52 / 0.4);
-      pointer-events: auto;
-      touch-action: pan-y;
-      cursor: pointer;
-    }
-
-    .tabbar::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      border-radius: inherit;
-      background: var(--glass-sheen), linear-gradient(180deg, rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.54));
-      box-shadow: var(--glass-thick);
-      -webkit-backdrop-filter: var(--glass-blur-large);
-      backdrop-filter: var(--glass-blur-large);
-      pointer-events: none;
-    }
-
-    .tab {
-      position: relative;
-      display: flex;
-      flex: 1 1 auto;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      height: 3.125rem;
-      padding: 0 0.5rem;
-      border-radius: 999px;
-      font-size: 0.6875rem;
-      font-weight: 600;
-      line-height: 0.75rem;
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-      color: var(--ink);
-      -webkit-user-select: none;
-      user-select: none;
-      -webkit-user-drag: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .tabbar > .nav-lens {
-      position: absolute;
-      top: 0;
-      left: 0;
-      z-index: 2;
-      overflow: hidden;
-      border-radius: 999px;
-      opacity: 0;
-      pointer-events: none;
-      will-change: transform;
-      box-shadow:
-        0 8px 20px -6px rgb(7 27 52 / calc(0.3 * var(--lift, 0))),
-        0 0 0 0.75px rgb(7 27 52 / calc(0.08 * var(--lift, 0)));
-      transition: opacity 180ms ease;
-    }
-
-    /* The blue copy inside the lens: the same row, without the bar's own glass */
-    .tabbar.nav-blue {
-      position: absolute;
-      top: 0;
-      left: 0;
-      bottom: auto;
-      translate: none;
-      max-width: none;
-      box-shadow: none;
-      transform-origin: 0 0;
-      will-change: transform;
-    }
-
-    .tabbar.nav-blue::before,
-    .tabbar.nav-blue::after {
-      display: none;
-    }
-
-    .nav-blue .tab {
-      color: var(--sgi-electric);
-    }
-  }
-
-  @media (max-width: 22.5rem) {
-    .tab {
-      padding: 0 0.3125rem;
-      font-size: 0.65625rem;
-    }
-  }
-
-  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    .tabbar::before {
-      background: var(--paper);
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
   }
 </style>

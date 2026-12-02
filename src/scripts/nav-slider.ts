@@ -17,7 +17,8 @@
  *  - What it marks is unchanged from the water drop: the "Our businesses" fold-out while
  *    open, a clicked link until the page arrives, otherwise the section being read; where
  *    no link applies (the hero, the booking band) the lens fades away.
- *  - Phones get the same lens on a tab bar at the foot of the screen (Daniel, 1 Dec).
+ *  - Desktop only: on phones the links are in the menu, and there is no lens (a tab bar
+ *    at the foot of the screen was tried on 1 Dec and removed on 2 Dec at Daniel's ask).
  *  - With reduced motion the lens moves at once: no flight, stretch or magnifying.
  */
 
@@ -29,17 +30,13 @@ const rubber = (val: number, min: number, max: number, over = 14) => {
 
 type Slot = { l: number; t: number; w: number; h: number; cx: number };
 
-/* Two bars carry the slider: the row of links in the desktop header, and on phones a
-   tab bar at the foot of the screen (the component's own shape: an icon over a label). */
 export function initNavSlider() {
   const row = document.querySelector<HTMLElement>('[data-nav-links]');
-  const tabs = document.querySelector<HTMLElement>('[data-tabbar]');
-  if (row) initSlider(row, 'navItem');
-  if (tabs) initSlider(tabs, 'tabItem');
+  if (row) initSlider(row);
 }
 
-function initSlider(links: HTMLElement, key: 'navItem' | 'tabItem') {
-  const items = Array.from(links.querySelectorAll<HTMLElement>(key === 'navItem' ? '[data-nav-item]' : '[data-tab-item]'));
+function initSlider(links: HTMLElement) {
+  const items = Array.from(links.querySelectorAll<HTMLElement>('[data-nav-item]'));
   const trigger = links.querySelector<HTMLElement>('[data-biz-trigger]');
   if (!items.length) return;
   const sections = ['about', 'businesses', 'how-we-work', 'who-we-work-with', 'book', 'faq']
@@ -248,7 +245,7 @@ function initSlider(links: HTMLElement, key: 'navItem' | 'tabItem') {
         id = sec.id;
       }
     }
-    spied = items.find((item) => item.dataset[key] === id) ?? null;
+    spied = items.find((item) => item.dataset.navItem === id) ?? null;
     // A clicked link holds the lens until the page arrives
     if (pinned && spied === pinned) pinUntil = 0;
     choose();

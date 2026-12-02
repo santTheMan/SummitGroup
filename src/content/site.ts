@@ -61,6 +61,7 @@ export const navigation = {
     { label: 'Who we work with', href: '#who-we-work-with' },
     { label: 'FAQ', href: '#faq' },
   ],
+  menuLabel: 'Menu',
 } as const;
 
 export const hero = {

@@ -93,6 +93,36 @@ function closeOnPageScroll(trigger: HTMLElement, close: () => void) {
   );
 }
 
+/* Small-screen sheet */
+function initSheet() {
+  const burger = $<HTMLButtonElement>('[data-burger]');
+  const sheet = $('[data-sheet]');
+  if (!burger || !sheet) return;
+  const set = (open: boolean) => {
+    burger.setAttribute('aria-expanded', String(open));
+    sheet.toggleAttribute('data-open', open);
+  };
+  const isOpen = () => burger.getAttribute('aria-expanded') === 'true';
+  burger.addEventListener('click', () => {
+    set(!isOpen());
+    if (isOpen()) $<HTMLAnchorElement>('a', sheet)?.focus();
+  });
+  $$('a', sheet).forEach((a) => a.addEventListener('click', () => set(false)));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isOpen()) {
+      set(false);
+      burger.focus();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (isOpen() && !sheet.contains(e.target as Node) && !burger.contains(e.target as Node)) set(false);
+  });
+  closeOnPageScroll(burger, () => {
+    if (sheet.contains(document.activeElement)) burger.focus({ preventScroll: true });
+    set(false);
+  });
+}
+
 /* Sticky stage: the scene follows whichever business copy sits mid-screen */
 function initStage() {
   const stage = $('[data-stage]');
@@ -666,6 +696,7 @@ initGlassLight();
 initHeader();
 initBusinessesMenu();
 initNavSlider();
+initSheet();
 initStage();
 initInlineScenes();
 initFaq();
