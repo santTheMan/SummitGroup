@@ -649,6 +649,17 @@ test.describe('reduced motion', () => {
     );
     expect(moving).toBe(false);
   });
+
+  test('the menus and the talent answers fade in place: no rise, grow or slide', async ({ page }) => {
+    // Motion audit, 29 Nov 2026 (plans/008)
+    await page.goto('/');
+    const t = await page.evaluate(() => ({
+      panel: getComputedStyle(document.querySelector('.biz-panel')!).transform,
+      sheet: getComputedStyle(document.querySelector('.sheet')!).transform,
+      answer: getComputedStyle(document.querySelector('.answer[hidden]')!).transform,
+    }));
+    expect(t).toEqual({ panel: 'none', sheet: 'none', answer: 'none' });
+  });
 });
 
 test.describe('header navigation', () => {
@@ -660,7 +671,7 @@ test.describe('header navigation', () => {
     expect(pill!.y).toBeLessThan(24);
   });
 
-  test('the FAQ closes the page, and the header\u2019s water drop only marks it once it is reached', async ({ page }) => {
+  test('the FAQ closes the page, and the header\u2019s lens only marks it once it is reached', async ({ page }) => {
     await page.goto('/');
     const order = await page.$$eval('main > section', (els) => els.map((el) => el.id || el.className.split(' ')[0]));
     expect(order.slice(-3)).toEqual(['book', 'op-sec', 'faq']);
@@ -720,7 +731,7 @@ test.describe('header navigation', () => {
       return {
         bar: filter(document.querySelector('.pill'), '::before'),
         barRing: getComputedStyle(document.querySelector('.pill')!, '::after').backgroundImage,
-        water: filter(document.querySelector('[data-nav-water]')),
+        lens: [...document.querySelectorAll('.nav-lens, .nav-lens *')].map((el) => filter(el)),
         burger: filter(document.querySelector('[data-burger]')),
         buttons: [...document.querySelectorAll('.button:not(.button--primary)')].map((b) => `${filter(b)}|${filter(b, '::before')}`),
         primary: [...document.querySelectorAll('.button--primary')].map((b) => `${filter(b)}|${getComputedStyle(b).backgroundColor}`),
@@ -731,8 +742,9 @@ test.describe('header navigation', () => {
     // The navigation layer is the glass, with a lit rim drawn as a ring
     expect(g.bar).toContain('blur');
     expect(g.barRing).toContain('linear-gradient');
-    // Never glass on glass: the water on the bar is drawn, not another glass layer
-    expect(g.water).toBe('none');
+    // Never glass on glass: the slider's lens on the bar is drawn, not another glass layer
+    expect(g.lens.length).toBeGreaterThan(4);
+    for (const f of g.lens) expect(f).toBe('none');
     expect(g.burger).toBe('none');
     // Buttons and chips are transparent glass at rest: the page behind them shows through.
     // The frosted buttons are LiquidButton's (26 Nov): in Chromium the backdrop is warped by
@@ -775,9 +787,15 @@ test.describe('header navigation', () => {
     await expect.poll(() => cta.evaluate((el) => getComputedStyle(el, '::before').opacity)).toBe('0');
     await expect.poll(() => cta.evaluate((el) => getComputedStyle(el).transform)).toMatch(/^(none|matrix\(1, 0, 0, 1)/);
 
-    // A header link, tapped, plays its icon's little scene (Nimbus "Waterline")
-    await page.locator('[data-nav-item="how-we-work"]').click();
-    await expect(page.locator('[data-nav-item="how-we-work"] .nv-ico')).toHaveAttribute('data-fx', 'pop');
+    // A header link, held, lifts the slider's lens into glass; released, it settles back
+    const link = (await page.locator('[data-nav-item="how-we-work"]').boundingBox())!;
+    const lens = page.locator('[data-nav-links] > .nav-lens');
+    await page.mouse.move(link.x + link.width / 2, link.y + link.height / 2);
+    await page.mouse.down();
+    await expect.poll(() => lens.evaluate((el) => parseFloat(el.style.height))).toBeGreaterThan(link.height + 10);
+    await expect.poll(() => lens.locator('.nav-lens-shell').evaluate((el) => el.style.opacity)).toBe('1');
+    await page.mouse.up();
+    await expect.poll(() => lens.evaluate((el) => parseFloat(el.style.height))).toBe(link.height);
   });
 
   test('the header carries no booking button', async ({ page }) => {
@@ -785,32 +803,101 @@ test.describe('header navigation', () => {
     await expect(page.locator('[data-nav] .pill > a.button, [data-nav] .nav-links a.button')).toHaveCount(0);
   });
 
-  test('desktop: a water drop marks the section being read and moves to the link clicked', async ({ page }) => {
-    // Daniel, 26 Nov: Nimbus UI's "Waterline" liquid navbar (liquid-nav.ts)
+  test('desktop: a lens marks the section being read, moves to the link clicked and can be dragged', async ({ page }) => {
+    // Daniel, 1 Dec: the "Liquid Glass Tab Bar" slider (nav-slider.ts); it replaced the water drop
     await page.goto('/');
     test.skip(!isDesktop(page), 'inline navigation is desktop-only');
-    const pill = page.locator('[data-nav] .pill');
-    // Drawn in WebGL (a CSS drop stands in without it), on a canvas 14px past the bar all round
-    await expect(pill).toHaveAttribute('data-water', 'gl');
-    const [c, p] = await Promise.all([page.locator('[data-nav-water]').boundingBox(), pill.boundingBox()]);
-    expect(Math.round(c!.width - p!.width)).toBe(28);
+    const lens = page.locator('[data-nav-links] > .nav-lens');
+    await expect(page.locator('[data-nav-water]')).toHaveCount(0);
+    // Decoration: hidden from assistive technology, and its blue copy of the links is no second menu
+    await expect(lens).toHaveAttribute('aria-hidden', 'true');
+    await expect(lens.locator('[href], [id], [data-nav-item], [aria-expanded]')).toHaveCount(0);
     // Every link carries an icon
     await expect(page.locator('[data-nav-item] .nv-ico svg')).toHaveCount(4);
-    // At the top no link applies, so there is no drop
+    // At the top no link applies, so there is no lens
     await expect(page.locator('[data-nav-item][data-selected]')).toHaveCount(0);
+    await expect(lens).toHaveCSS('opacity', '0');
 
-    await page.locator('#how-we-work').evaluate((el) => el.scrollIntoView());
-    await expect(page.locator('[data-nav-item="how-we-work"]')).toHaveAttribute('data-selected', '');
+    // Scrolled into a section: the lens sits on its link, which shows through in electric blue
+    await page.locator('#how-we-work').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    const how = page.locator('[data-nav-item="how-we-work"]');
+    await expect(how).toHaveAttribute('data-selected', '');
+    await expect(lens).toHaveCSS('opacity', '1');
+    await expect
+      .poll(async () => {
+        const [l, h] = await Promise.all([lens.boundingBox(), how.boundingBox()]);
+        return Math.abs(l!.x - h!.x) + Math.abs(l!.width - h!.width);
+      })
+      .toBeLessThan(1);
+    await expect(lens.locator('.nav-link').first()).toHaveCSS('color', 'rgb(34, 100, 210)');
+    expect(await how.evaluate((el) => el.style.clipPath)).toContain('path(');
 
-    // A click sends the drop to that link at once, and its icon plays its scene
+    // A click sends the lens to that link at once
     const faq = page.locator('[data-nav-item="faq"]');
     await faq.click();
     await expect(faq).toHaveAttribute('data-selected', '');
-    await expect(faq.locator('.nv-ico')).toHaveAttribute('data-fx', 'wave');
+    await expect.poll(() => page.locator('#faq').evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBeLessThan(200);
 
-    // Opening "Our businesses" brings the drop to it
+    // Dragged along the bar and let go, it lands on the nearest link and goes there
+    const [from, to] = await Promise.all([faq.boundingBox(), how.boundingBox()]);
+    await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect(how).toHaveAttribute('data-selected', '');
+    await expect.poll(() => page.locator('#how-we-work').evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBeLessThan(200);
+
+    // The link under the lens still takes a click
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(300);
+    await page.mouse.click(to!.x + to!.width / 2, to!.y + to!.height / 2);
+    await expect.poll(() => page.locator('#how-we-work').evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBeGreaterThan(50);
+
+    // Opening "Our businesses" brings the lens to it
     await page.locator('[data-biz-trigger]').click();
     await expect(page.locator('[data-biz-trigger]')).toHaveAttribute('data-selected', '');
+    await expect(page.locator('[data-biz-panel]')).toHaveAttribute('data-open', '');
+  });
+
+  test('phones: a tab bar at the foot of the screen carries the same lens', async ({ page }) => {
+    // Daniel, 1 Dec: "Yes, phone too". The component's own shape: an icon over a label
+    await page.goto('/');
+    const bar = page.locator('[data-tabbar]');
+    if (isDesktop(page)) {
+      await expect(bar).toBeHidden();
+      return;
+    }
+    const tabs = bar.locator('[data-tab-item]');
+    await expect(tabs).toHaveText(['Our businesses', 'How we work', 'Who we work with', 'FAQ']);
+    // Pinned to the foot of the screen, inside it, with no label cut short
+    const { width, height } = page.viewportSize()!;
+    const box = (await bar.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(height - (box.y + box.height)).toBeLessThan(24);
+    expect(await tabs.evaluateAll((els) => els.every((el) => el.scrollWidth <= el.clientWidth))).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // No lens at the top; a tap flies it to the tab and goes to the section
+    const lens = bar.locator('.nav-lens');
+    await expect(lens).toHaveCSS('opacity', '0');
+    const faq = bar.locator('[data-tab-item="faq"]');
+    await faq.click();
+    await expect(faq).toHaveAttribute('data-selected', '');
+    await expect(lens).toHaveCSS('opacity', '1');
+    await expect.poll(() => page.locator('#faq').evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBeLessThan(200);
+    // Dragged along the bar and let go, it lands on the nearest tab and goes there
+    const how = bar.locator('[data-tab-item="how-we-work"]');
+    const [from, to] = await Promise.all([faq.boundingBox(), how.boundingBox()]);
+    await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect(how).toHaveAttribute('data-selected', '');
+    await expect.poll(() => page.locator('#how-we-work').evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBeLessThan(200);
+    // The footer's last line clears the bar
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const last = await page.locator('footer.foot .wrap').evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(last).toBeLessThanOrEqual((await bar.boundingBox())!.y);
   });
 
   test('desktop: keyboard order runs logo, then navigation', async ({ page }) => {
@@ -851,5 +938,88 @@ test.describe('header navigation', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#how-we-work')).toBeInViewport();
     await expect(page).not.toHaveURL(/#/);
+  });
+});
+
+/* Motion audit, 29 Nov 2026 (plans/): the fixes that keep scrolling smooth, so they
+   cannot quietly come undone */
+test.describe('motion that stays out of the way', () => {
+  test('the hero tablet and glow follow the scroll on the browser\u2019s own view timeline', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'on');
+    const timelines = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => (a as CSSAnimation).animationName?.startsWith('hero-'))
+        .map((a) => `${(a as CSSAnimation).animationName.replace('-phone', '')}:${a.timeline?.constructor.name}`)
+        .sort(),
+    );
+    expect(timelines).toEqual(['hero-device-stand:ViewTimeline', 'hero-glow-drift:ViewTimeline']);
+    // The script version stands down, so the two never fight
+    expect(await page.locator('.device').evaluate((el) => (el as HTMLElement).style.transform)).toBe('');
+    // It tilts: lying back before the scroll reaches it, flat once it has stood up
+    const tilted = await page.locator('.device').evaluate((el) => getComputedStyle(el).transform);
+    expect(tilted).toMatch(/^matrix3d/);
+    await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 1.2, behavior: 'instant' }));
+    await expect.poll(() => page.locator('.device').evaluate((el) => getComputedStyle(el).transform)).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+  });
+
+  test('the heatmap arrives in one wipe and dims with one veil, not an animation per day', async ({ page }) => {
+    await page.goto('/');
+    const hm = page.locator('[data-hm]');
+    // Armed below the fold, started as its wrapper scrolls in, and cleared when it has played
+    await expect(hm).toHaveAttribute('data-wave', 'pre');
+    await page.locator('.hm-wrap').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect(hm).not.toHaveAttribute('data-wave', /.*/);
+    await expect.poll(() => hm.evaluate((el) => getComputedStyle(el).clipPath)).toBe('none');
+    // No day carries a transition or an animation of its own
+    const perDay = await hm.evaluate((el) => {
+      const days = [...el.querySelectorAll('i')];
+      return {
+        days: days.length,
+        animated: days.filter((d) => d.getAnimations().length > 0).length,
+        transitions: new Set(days.map((d) => getComputedStyle(d).transitionDuration)).size,
+        first: getComputedStyle(days[0]!).transitionDuration,
+      };
+    });
+    expect(perDay.days).toBeGreaterThan(100);
+    expect(perDay.animated).toBe(0);
+    expect(perDay).toMatchObject({ transitions: 1, first: '0s' });
+    // Hover (mouse): one veil over the days, the pointed-at day above it
+    test.skip(!isDesktop(page), 'hover is desktop-only');
+    const day = hm.locator('i:not([data-old]):not([data-old-t])').nth(40);
+    await day.hover();
+    await expect.poll(() => hm.evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('0.7');
+    expect(await hm.locator('i[data-active]').evaluate((el) => getComputedStyle(el).zIndex)).toBe('2');
+  });
+
+  test('the header lens is still unless something happens to it', async ({ page }) => {
+    // Counts the page's animation frames once the lens has settled: its spring must stop,
+    // not run for as long as the header is on screen (the header is always on screen)
+    await page.goto('/');
+    test.skip(!isDesktop(page), 'the lens marks sections on desktop');
+    await page.mouse.move(700, 600);
+    await page.locator('#faq').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    await expect(page.locator('[data-nav-item="faq"]')).toHaveAttribute('data-selected', '');
+    await page.waitForTimeout(1500);
+    const changes = await page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          let n = 0;
+          const mo = new MutationObserver((m) => (n += m.length));
+          mo.observe(document.querySelector('[data-nav-links]')!, { attributes: true, subtree: true, attributeFilter: ['style'] });
+          setTimeout(() => (mo.disconnect(), done(n)), 600);
+        }),
+    );
+    expect(changes).toBe(0);
+  });
+
+  test('zooming the map re-styles its link lines, not the whole map', async ({ page }) => {
+    await page.goto('/');
+    const map = page.locator('[data-map]');
+    await map.scrollIntoViewIfNeeded();
+    await map.locator('.map-marker').first().dispatchEvent('click');
+    await expect.poll(() => map.locator('.map-links').evaluate((el) => (el as SVGGElement).style.getPropertyValue('--k'))).not.toBe('');
+    expect(await map.locator('.map-plane > svg').evaluate((el) => (el as SVGSVGElement).style.getPropertyValue('--k'))).toBe('');
   });
 });

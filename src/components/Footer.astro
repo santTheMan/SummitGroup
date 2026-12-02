@@ -159,4 +159,11 @@ const lockupWidth = Math.round((lockup.width / lockup.height) * lockupHeight);
       min-height: 2.75rem;
     }
   }
+
+  /* Room for the phone tab bar (Nav.astro), so the last line of the footer clears it */
+  @media (max-width: 56.25rem) {
+    .foot {
+      padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    }
+  }
 </style>

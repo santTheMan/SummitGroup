@@ -1,6 +1,6 @@
 import { animate, inView, scroll } from 'motion';
-import { initGauges, replayGauge } from './gauge.ts';
-import { initLiquidNav } from './liquid-nav.ts';
+import { initGauges } from './gauge.ts';
+import { initNavSlider } from './nav-slider.ts';
 import { initRefraction } from './refract.ts';
 
 /**
@@ -137,8 +137,6 @@ function initStage() {
     layers.forEach((layer, i) => layer.toggleAttribute('data-on', i === index));
     feats.forEach((feat, i) => feat.toggleAttribute('data-on', i === index));
     if (counter) counter.textContent = String(index + 1).padStart(2, '0');
-    const g = $('[data-gauge]', layers[index]!);
-    if (g && !reduced.matches) replayGauge(g);
   };
 
   // The scene follows scroll position across the copy column, in both directions
@@ -162,21 +160,6 @@ function initInlineScenes() {
     scene.removeAttribute('data-on');
     inView(scene, () => scene.setAttribute('data-on', ''), { amount: 0.4 });
   });
-}
-
-/* Floating illustrations run only while their container is on screen
-   (they start paused in the HTML; the keyframes live in global.css). */
-function initFloating() {
-  $$('[data-floats]').forEach((el) =>
-    inView(
-      el,
-      () => {
-        el.removeAttribute('data-float-paused');
-        return () => el.setAttribute('data-float-paused', '');
-      },
-      { margin: '80px 0px' },
-    ),
-  );
 }
 
 /* FAQ rows */
@@ -263,6 +246,10 @@ function initMap() {
   const markers = $$<SVGGElement>('.map-marker', map);
   const dots = $$<SVGGElement>('.map-marker-dot', map);
   const links = $$<SVGPathElement>('.map-link', map);
+  // The camera's zoom, for the link lines' width. On their group, not on the <svg>: a
+  // property on the root is inherited by every country, flag and marker, and the browser
+  // then re-styles the whole map on every frame of a flight.
+  const linkLayer = $<SVGGElement>('.map-links', map);
   const flagged = $$<SVGGElement>('.map-flag', map);
   const W = svg.viewBox.baseVal.width;
   const H = svg.viewBox.baseVal.height;
@@ -284,6 +271,7 @@ function initMap() {
   type View = { cx: number; cy: number; k: number; yaw: number; tilt: number };
   let view: View = { cx: W / 2, cy: H / 2, k: 1, yaw: 0, tilt: 0 };
   let flight: { stop: () => void } | null = null;
+  let flying = false;
   const apply = (v: View) => {
     view = v;
     zoom = v.k;
@@ -291,20 +279,25 @@ function initMap() {
     const ty = H / 2 - v.k * v.cy;
     if (v.k === 1 && Math.abs(tx) < 0.01 && Math.abs(ty) < 0.01) camera.removeAttribute('transform');
     else camera.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${v.k.toFixed(4)})`);
-    svg.style.setProperty('--k', String(v.k));
+    linkLayer?.style.setProperty('--k', String(v.k));
     plane.style.transform = v.yaw || v.tilt ? `rotateX(${v.tilt.toFixed(3)}deg) rotateY(${v.yaw.toFixed(3)}deg)` : '';
     sizeMarkers();
   };
   const fly = (to: View) => {
+    // Redirected mid-flight (a second market, or Escape): the camera is already moving, so
+    // the new flight starts at speed. From rest it eases in and out, as bklit's does.
+    const redirected = flying;
     flight?.stop();
+    flying = false;
     if (reduced.matches) return apply(to);
     const from = { ...view };
     const lf = Math.log(from.k);
     const lt = Math.log(to.k);
     const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+    flying = true;
     flight = animate(0, 1, {
       duration: 0.7,
-      ease: [0.83, 0, 0.17, 1],
+      ease: redirected ? [0.23, 1, 0.32, 1] : [0.83, 0, 0.17, 1],
       onUpdate: (t) =>
         apply({
           cx: mix(from.cx, to.cx, t),
@@ -313,6 +306,9 @@ function initMap() {
           yaw: mix(from.yaw, to.yaw, t),
           tilt: mix(from.tilt, to.tilt, t),
         }),
+      onComplete: () => {
+        flying = false;
+      },
     });
   };
   let focused: Element | null = null;
@@ -664,6 +660,9 @@ function initGlassLight() {
     (e) => {
       if (reduced.matches || e.pointerType !== 'mouse') return;
       const r = pill.getBoundingClientRect();
+      // Only at the bar or just under it. From further down the page the light cannot be
+      // seen to follow the pointer, and each update re-styles the header and repaints its glass.
+      if (e.clientY > r.bottom + 160) return;
       x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
       if (!frame) frame = requestAnimationFrame(paint);
     },
@@ -696,11 +695,10 @@ initGlassPress();
 initGlassLight();
 initHeader();
 initBusinessesMenu();
-initLiquidNav();
+initNavSlider();
 initSheet();
 initStage();
 initInlineScenes();
-initFloating();
 initFaq();
 initHeatmap();
 initMap();

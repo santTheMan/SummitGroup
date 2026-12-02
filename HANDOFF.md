@@ -1,5 +1,27 @@
 # Handoff: SGI website, Phase 1
 
+## 2 Dec 2026: the header is a Liquid Glass slider, on desktop and phones
+
+Daniel sent a React "Liquid Glass Tab Bar" component (1 Dec) and asked for the header menu to
+become that slider, then for phones too. Ported to plain TypeScript in `src/scripts/nav-slider.ts`
+(the site has no React or Tailwind). Shipped on 2 Dec together with the 29 Nov motion fixes below.
+
+- **Desktop:** a lens marks the link for the section being read and shows it in electric blue.
+  Pressed, it lifts into glass and magnifies; dragged, it follows on a spring and rubber-bands at
+  the ends; released, it lands on the nearest link and goes there. No lens where no link applies.
+- **Phones (up to 56.25rem):** a glass tab bar fixed to the foot of the screen (`[data-tabbar]` in
+  `Nav.astro`), icon over label, same lens. "Our businesses" goes to the section. The footer has
+  extra bottom padding to clear it. The top bar keeps the logo and the menu button for now.
+- **How it works:** the lens holds a blue copy of the row (cloned, stripped of ids, hrefs and data
+  attributes, inert); the ink link beneath is cut away with a `clip-path`. That also removes it
+  from hit-testing, so presses are resolved by position and a tap on the link under the lens is
+  clicked from the script. The links stay ordinary links; the keyboard is untouched.
+- **Gone:** the water drop and the icons' click scenes. `src/scripts/liquid-nav.ts` is still in
+  the repo but no longer loaded.
+- **Not done:** not tried on a real touch screen. The hero trial of 30 Nov (centred hero, new
+  headline, mosaic background) was dropped because Sam preferred the live version; it is kept in
+  `git stash` and in `.backups/hero-trial-2026-11-30/` (not tracked).
+
 ## 30 Nov 2026: the business cards are electric blue
 
 Daniel asked for the "One relationship. Three specialists." cards in electric blue instead of
@@ -11,6 +33,34 @@ the pixels behind each label, every label is at least 5.0:1 on desktop and phone
 Transparency makes the card solid electric; Increase Contrast a deeper solid blue with a
 white edge and all-white text. Test: "the business cards are electric blue glass with white
 text".
+
+## 29 Nov 2026: motion audit, and the fixes that keep scrolling smooth (shipped 2 Dec)
+
+Daniel asked how the site could be improved (/ask-emil → /improve-animations). The audit,
+its ten findings and a plan for each are in `plans/` (start with `plans/README.md`). Eight
+are carried out; nothing changes how the site looks at rest.
+- **Header water** (`src/scripts/liquid-nav.ts`): it redrew 60 times a second from page load
+  until the first link became current, and for 2.4 s after every section a reader scrolled
+  into. Now it draws only while the drop travels, after a tap, or under the pointer
+  (plans 002 and 011).
+- **Placements heatmap**: one left-to-right wipe on the grid and one veil for the hover dim,
+  where each of the 538 days had its own animations (plan 001).
+- **Hero tablet tilt and glow**: CSS view timelines where the browser has them, so they move
+  with the scroll itself; the script version stays for the rest (plan 004). Note the
+  minifier gotcha recorded in the plan: `animation-timeline` must sit in its own rule.
+- **Map zoom**: only the link lines are re-styled each frame, and a flight redirected
+  mid-air starts at speed (plan 007).
+- **Reduce Motion**: the talent answers, the "Our businesses" menu, the phone menu and the
+  caret no longer move (plan 008).
+- **Small things**: the header light follows the pointer only near the bar (009); one hover
+  timing (200 ms) on glass buttons, chips and the FAQ "+"; the phone menu button presses
+  in like the links beside it; unused floating and gauge-replay code removed (010).
+- **Still open**: the header icons' scenes. Plan 003 keeps them and fixes the icon that
+  stays lifted; plan 006 replaces them with one short lift and calms the drop's wobble.
+  Daniel to choose. Plan 005 (scene-switch blur) waits on a device measurement.
+- **Measured** (test browser, full-page scroll, live against local): frames over 30 ms
+  11–13 → 7, main-thread work 3.3 s → 2.3 s; on a CPU slowed 4×, 17–19 → 6 and 4.6 s → 2.5 s.
+  Not yet checked on a phone or a 120 Hz screen.
 
 ## 25 Nov 2026: changes from Daniel's meeting with Sam (24 Nov, Fathom recording)
 

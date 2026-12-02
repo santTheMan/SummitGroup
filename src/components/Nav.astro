@@ -6,13 +6,11 @@
  * page; on small screens it keeps the logo and a menu button, and the sheet
  * opens beneath it. The sheet carries no booking button either (Daniel removed
  * it on 24 Nov 2026): it holds only the businesses and the section links.
- * Selection (26 Nov 2026, Daniel's pick): Nimbus UI's "Waterline" liquid navbar
- * by Guglielmo Giannattasio (MIT), ported in src/scripts/liquid-nav.ts. A drop of
- * water marks the section you are reading; it stretches to the next one, splits
- * into droplets on long jumps and merges back with a ripple. The cursor lifts a
- * meniscus, a tap sends a wave along the bar, and each link's icon plays a small
- * scene when clicked (Our businesses: the door lights; How we work: a pop; Who we
- * work with: the globe spins; FAQ: a wiggle). Without WebGL a CSS drop stands in.
+ * Selection (1 Dec 2026, Daniel's pick): the "Liquid Glass Tab Bar" slider he sent,
+ * ported in src/scripts/nav-slider.ts. A lens marks the section you are reading and
+ * shows its link in electric blue; press and it lifts into glass, drag and it follows
+ * on a spring, let go and it goes to the nearest link. (From 26 Nov it was Nimbus
+ * UI's "Waterline" water drop, src/scripts/liquid-nav.ts, no longer loaded.)
  * Material (23 Nov 2026, to Apple's Liquid Glass guidance): the header is the
  * navigation layer, so it is the glass. The bar, the "Our businesses" fold-out
  * and the small-screen sheet are Regular glass (tokens.css --glass-*); the
@@ -31,7 +29,7 @@ const lockupHeight = 22;
 const lockupWidth = Math.round((lockup.width / lockup.height) * lockupHeight);
 const icons = { institute: 'institute', sales: 'sales', pathways: 'pathways' } as const;
 
-/* The links' icons (18px line icons in Nimbus's style) and the scene each plays when tapped */
+/* The links' icons (18px line icons) */
 const linkIcon: Record<string, { fx: 'glow' | 'pop' | 'spin' | 'wave'; d: string }> = {
   businesses: {
     fx: 'glow',
@@ -49,8 +47,6 @@ const ico = (id: string) => linkIcon[id];
 
 <header class="nav" data-nav>
   <div class="pill">
-    <canvas class="nav-water" aria-hidden="true" data-nav-water></canvas>
-    <span class="nav-drop" aria-hidden="true" data-nav-drop></span>
     <a class="nav-brand" href="#top" aria-label={`${brand.name}, back to top`}>
       <img src={lockup.src} width={lockupWidth} height={lockupHeight} alt={brand.name} />
     </a>
@@ -64,7 +60,6 @@ const ico = (id: string) => linkIcon[id];
           aria-controls="biz-panel"
           data-biz-trigger
           data-nav-item="businesses"
-          data-fx={ico('businesses')?.fx}
         >
           <span class="nv-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" set:html={ico('businesses')?.d} />
@@ -94,7 +89,7 @@ const ico = (id: string) => linkIcon[id];
       </div>
       {
         navigation.links.map((link) => (
-          <a class="nav-link" href={link.href} data-nav-item={link.href.slice(1)} data-fx={ico(link.href.slice(1))?.fx}>
+          <a class="nav-link" href={link.href} data-nav-item={link.href.slice(1)}>
             <span class="nv-ico" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" set:html={ico(link.href.slice(1))?.d} />
             </span>
@@ -137,6 +132,19 @@ const ico = (id: string) => linkIcon[id];
       }
     </nav>
   </div>
+  <!-- Phones: the slider as a tab bar at the foot of the screen (Daniel, 1 Dec 2026) -->
+  <nav class="tabbar" aria-label="Sections" data-tabbar>
+    {
+      [{ label: navigation.businessesLabel, href: '#businesses' }, ...navigation.links].map((link) => (
+        <a class="tab" href={link.href} data-tab-item={link.href.slice(1)}>
+          <span class="nv-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" set:html={ico(link.href.slice(1))?.d} />
+          </span>
+          {link.label}
+        </a>
+      ))
+    }
+  </nav>
 </header>
 
 <style>
@@ -236,51 +244,102 @@ const ico = (id: string) => linkIcon[id];
     display: flex;
     align-items: center;
     gap: 0.125rem;
+    touch-action: pan-y;
+    cursor: pointer;
   }
 
   /*
-   * The water (liquid-nav.ts): a canvas over the bar's glass and under its content,
-   * bleeding 14px past the pill for the drop's shadow and the ripples. Drawn in WebGL;
-   * without it, a CSS drop (Nimbus's fallback) slides under the current link.
+   * The slider's lens (nav-slider.ts builds it inside the row of links). At rest a quiet
+   * fill with the link in electric blue; pressed, it lifts into a glass shell: a lit ring,
+   * a breath of colour at its sides, a soft shadow. A fill and a drawn shell, not another
+   * backdrop filter: never glass on glass.
    */
-  .nav-water {
+  .nav-links > .nav-lens {
     position: absolute;
-    left: -14px;
-    top: -14px;
-    z-index: 0;
-    pointer-events: none;
-  }
-
-  .pill[data-water='css'] .nav-water {
-    display: none;
-  }
-
-  .nav-drop {
-    display: none;
-    position: absolute;
-    top: 0.5rem;
-    bottom: 0.5rem;
+    top: 0;
     left: 0;
-    z-index: 0;
+    z-index: 2;
+    overflow: hidden;
     border-radius: 999px;
-    pointer-events: none;
     opacity: 0;
-    will-change: transform, width;
-    background:
-      radial-gradient(120% 140% at 30% 0%, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0) 55%),
-      rgb(255 255 255 / 0.38);
+    pointer-events: none;
+    will-change: transform;
     box-shadow:
-      inset 0 1px 1px rgb(255 255 255 / 0.95),
-      inset 0 -2px 6px rgb(0 162 255 / 0.22),
-      inset 0 0 0 1px rgb(255 255 255 / 0.55),
-      0 6px 16px -6px rgb(0 70 140 / 0.45);
+      0 8px 20px -6px rgb(7 27 52 / calc(0.3 * var(--lift, 0))),
+      0 0 0 0.75px rgb(7 27 52 / calc(0.08 * var(--lift, 0)));
+    transition: opacity 180ms ease;
   }
 
-  .pill[data-water='css'] .nav-drop {
-    display: block;
+  .nav-lens-rest,
+  .nav-lens-shell,
+  .nav-lens-ring,
+  .nav-lens-chroma {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
   }
 
-  /* Content sits on the water */
+  .nav-lens-rest {
+    background: rgb(7 27 52 / 0.07);
+    box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.55);
+  }
+
+  .nav-links.nav-blue {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  .nav-blue .nav-link {
+    color: var(--sgi-electric);
+  }
+
+  .nav-lens-shell {
+    opacity: 0;
+    background: radial-gradient(ellipse at 50% 50%, rgb(255 255 255 / 0.3) 45%, rgb(255 255 255 / 0.46) 86%, rgb(255 255 255 / 0.6) 100%);
+    box-shadow:
+      inset 0 1.5px 2px rgb(255 255 255 / 0.96),
+      inset 0 -1.5px 2px rgb(255 255 255 / 0.82),
+      inset 0 0 10px rgb(255 255 255 / 0.14);
+  }
+
+  .nav-lens-ring,
+  .nav-lens-chroma {
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+  }
+
+  .nav-lens-ring {
+    padding: 1.5px;
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.98) 0%, rgb(255 255 255 / 0.34) 48%, rgb(255 255 255 / 0.92) 100%);
+  }
+
+  .nav-lens-chroma {
+    padding: 2px;
+    opacity: 0.6;
+    background: linear-gradient(90deg, rgb(56 189 248 / 0.55) 0%, transparent 18%, transparent 82%, rgb(251 146 60 / 0.45) 100%);
+  }
+
+  /* The links can be dragged along the bar, so their text is not selectable there */
+  .nav-link {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  .nav-links[data-dragging],
+  .nav-links[data-dragging] .nav-link {
+    cursor: grabbing;
+  }
+
+  /* Content sits above the bar's glass */
   .nav-brand,
   .nav-links,
   .burger {
@@ -292,6 +351,7 @@ const ico = (id: string) => linkIcon[id];
      over the glass inside it. It doubles as the hairline border under Reduce
      Transparency and Increase Contrast. */
   .pill::after,
+  .tabbar::after,
   .biz-panel::after,
   .sheet::after {
     content: '';
@@ -325,15 +385,10 @@ const ico = (id: string) => linkIcon[id];
     color: color-mix(in srgb, var(--ink) 86%, transparent);
     transition:
       color 150ms ease,
-      background-color 150ms ease,
-      transform var(--press) var(--ease-out);
+      background-color 150ms ease;
   }
 
-  .nav-link:active {
-    transform: scale(0.97);
-  }
-
-  /* The glass lens is the highlight; the selected link's text goes full ink */
+  /* The lens is the highlight (and the press feedback); the selected link's text goes full ink */
   .nav-link[aria-expanded='true'],
   .nav-link[data-selected] {
     color: var(--ink);
@@ -449,7 +504,7 @@ const ico = (id: string) => linkIcon[id];
     border-radius: 999px;
     transition:
       background-color 150ms ease,
-      transform var(--glass-flex);
+      transform var(--press) var(--ease-out);
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -459,7 +514,7 @@ const ico = (id: string) => linkIcon[id];
   }
 
   .burger:active {
-    transform: scale(1.06);
+    transform: scale(0.97);
   }
 
   .burger :global(.burger-close),
@@ -578,6 +633,16 @@ const ico = (id: string) => linkIcon[id];
     .burger:active {
       transform: none;
     }
+
+    /* The menus fade in where they are; no rise or grow. The caret flips without turning. */
+    .biz-panel,
+    .sheet {
+      transform: none;
+    }
+
+    .nav-link :global(.caret) {
+      transition: none;
+    }
   }
 
   /* Reduce Transparency: the glass turns frostier and hides more of what is behind */
@@ -617,140 +682,134 @@ const ico = (id: string) => linkIcon[id];
 
   }
 
-  /* The icons and their scenes (Nimbus's keyframes). The current link's icon lifts a
-     little; a tapped one plays its scene once (liquid-nav.ts sets data-fx). */
   .nv-ico {
     position: relative;
     display: inline-flex;
     flex: none;
   }
 
-  .nv-ico svg {
-    transition: transform 450ms cubic-bezier(0.3, 1.6, 0.5, 1);
-  }
-
-  .nav-link[data-selected] .nv-ico svg {
-    transform: translateY(-1px) scale(1.08);
-  }
-
   .nv-ico :global(.nv-door) {
     fill: transparent;
   }
-
-  .nv-ico[data-fx='pop'] svg {
-    animation: nv-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  /* ---------- The phone tab bar: the slider at the foot of the screen (1 Dec 2026) ----------
+     The component's own shape: a glass capsule, an icon over a label for each section, and
+     the lens (nav-slider.ts) marking the one being read. Shown where the header's links
+     are folded into the menu button. Frostier than the header's glass, because the whole
+     page scrolls beneath it. */
+  .tabbar {
+    display: none;
   }
 
-  .nv-ico[data-fx='spin'] svg {
-    animation: nv-spin 1s cubic-bezier(0.2, 0.75, 0.25, 1) both;
-  }
-
-  .nv-ico[data-fx='glow'] svg {
-    animation: nv-hop 0.8s cubic-bezier(0.3, 1.4, 0.5, 1) both;
-    transform-origin: 50% 100%;
-  }
-
-  .nv-ico[data-fx='glow'] :global(.nv-door) {
-    animation: nv-door 1.3s ease both;
-  }
-
-  .nv-ico[data-fx='wave'] svg {
-    animation: nv-wave 0.9s ease-in-out both;
-    transform-origin: 50% 92%;
-  }
-
-  @keyframes nv-pop {
-    0% {
-      transform: scale(0.72);
+  @media (max-width: 56.25rem) {
+    .tabbar {
+      position: fixed;
+      left: 50%;
+      bottom: calc(0.75rem + env(safe-area-inset-bottom));
+      translate: -50% 0;
+      isolation: isolate;
+      display: flex;
+      align-items: center;
+      box-sizing: border-box;
+      width: calc(100% - 2 * var(--gutter));
+      max-width: 34rem;
+      height: 3.75rem;
+      padding: 0 0.3125rem;
+      border-radius: 999px;
+      box-shadow:
+        0 0 0 0.5px rgb(7 27 52 / 0.08),
+        0 14px 36px -12px rgb(7 27 52 / 0.4);
+      pointer-events: auto;
+      touch-action: pan-y;
+      cursor: pointer;
     }
 
-    60% {
-      transform: scale(1.2);
+    .tabbar::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      background: var(--glass-sheen), linear-gradient(180deg, rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.54));
+      box-shadow: var(--glass-thick);
+      -webkit-backdrop-filter: var(--glass-blur-large);
+      backdrop-filter: var(--glass-blur-large);
+      pointer-events: none;
     }
 
-    100% {
-      transform: translateY(-1px) scale(1.08);
-    }
-  }
-
-  @keyframes nv-spin {
-    0% {
-      transform: perspective(80px) rotateY(0);
-    }
-
-    100% {
-      transform: perspective(80px) rotateY(360deg) translateY(-1px) scale(1.08);
-    }
-  }
-
-  @keyframes nv-hop {
-    0% {
-      transform: none;
-    }
-
-    30% {
-      transform: translateY(-5px) scale(1.04, 0.96);
-    }
-
-    55% {
-      transform: translateY(0) scale(1.12, 0.88);
+    .tab {
+      position: relative;
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      height: 3.125rem;
+      padding: 0 0.5rem;
+      border-radius: 999px;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      line-height: 0.75rem;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      color: var(--ink);
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-user-drag: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
-    75% {
-      transform: translateY(-2px) scale(0.98, 1.04);
+    .tabbar > .nav-lens {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 2;
+      overflow: hidden;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      will-change: transform;
+      box-shadow:
+        0 8px 20px -6px rgb(7 27 52 / calc(0.3 * var(--lift, 0))),
+        0 0 0 0.75px rgb(7 27 52 / calc(0.08 * var(--lift, 0)));
+      transition: opacity 180ms ease;
     }
 
-    100% {
-      transform: translateY(-1px) scale(1.08);
-    }
-  }
-
-  /* The door lights up: warm light, then the brand sky */
-  @keyframes nv-door {
-    0% {
-      fill: transparent;
-    }
-
-    30% {
-      fill: #fff3a8;
+    /* The blue copy inside the lens: the same row, without the bar's own glass */
+    .tabbar.nav-blue {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: auto;
+      translate: none;
+      max-width: none;
+      box-shadow: none;
+      transform-origin: 0 0;
+      will-change: transform;
     }
 
-    100% {
-      fill: color-mix(in srgb, var(--sgi-sky) 60%, transparent);
-    }
-  }
-
-  @keyframes nv-wave {
-    0% {
-      transform: none;
+    .tabbar.nav-blue::before,
+    .tabbar.nav-blue::after {
+      display: none;
     }
 
-    20% {
-      transform: rotate(-15deg);
-    }
-
-    40% {
-      transform: rotate(12deg);
-    }
-
-    60% {
-      transform: rotate(-8deg);
-    }
-
-    80% {
-      transform: rotate(4deg);
-    }
-
-    100% {
-      transform: translateY(-1px) scale(1.08);
+    .nav-blue .tab {
+      color: var(--sgi-electric);
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .nv-ico svg,
-    .nv-ico :global(.nv-door) {
-      animation: none !important;
-      transition: none;
+  @media (max-width: 22.5rem) {
+    .tab {
+      padding: 0 0.3125rem;
+      font-size: 0.65625rem;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .tabbar::before {
+      background: var(--paper);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
     }
   }
 </style>

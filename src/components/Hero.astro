@@ -178,4 +178,83 @@ const headlineWords = hero.headline.split(' ');
       border-radius: 14px;
     }
   }
+
+  /* The tablet's tilt and the hero glow follow the scroll on the browser's own view
+     timeline where it has one (Chrome, Edge, Safari 26), so they move with the scroll
+     itself, not a frame behind it; motion.ts drives them from script elsewhere. Only
+     while motion is on (html[data-motion='on'], set by motion.ts).
+     view-timeline-inset: 0, because the default (auto) takes the page's scroll-padding
+     (the anchor offset under the header), which shifts the range.
+     animation-timeline sits in a rule of its own, with a longer selector: in the same rule
+     the build's minifier folds it into the `animation` shorthand, which browsers reject, and
+     the whole animation is dropped. */
+  @supports (animation-timeline: view()) {
+    :global(html[data-motion='on']) .device-wrap {
+      view-timeline-name: --hero-device;
+      view-timeline-axis: block;
+      view-timeline-inset: 0;
+    }
+
+    /* From the wrap's top at 96% of the screen's height to its top at 22% */
+    :global(html[data-motion='on']) .device {
+      animation: hero-device-stand linear both;
+      animation-range: cover 4vh cover 78vh;
+    }
+
+    :global(html[data-motion='on']) .device-wrap .device {
+      animation-timeline: --hero-device;
+    }
+
+    :global(html[data-motion='on']) .hero {
+      view-timeline-name: --hero;
+      view-timeline-axis: block;
+      view-timeline-inset: 0;
+    }
+
+    /* From the hero's top at the screen's top to its bottom at the screen's top */
+    :global(html[data-motion='on']) .hero-glow {
+      animation: hero-glow-drift linear both;
+      animation-range: exit-crossing 0% exit-crossing 100%;
+    }
+
+    :global(html[data-motion='on']) .hero .hero-glow {
+      animation-timeline: --hero;
+    }
+
+    @media (max-width: 45rem) {
+      :global(html[data-motion='on']) .device {
+        animation-name: hero-device-stand-phone;
+      }
+    }
+  }
+
+  @keyframes hero-device-stand {
+    from {
+      transform: scale(0.9) rotateX(26deg);
+    }
+
+    to {
+      transform: scale(1) rotateX(0deg);
+    }
+  }
+
+  @keyframes hero-device-stand-phone {
+    from {
+      transform: scale(0.96) rotateX(12deg);
+    }
+
+    to {
+      transform: scale(1) rotateX(0deg);
+    }
+  }
+
+  @keyframes hero-glow-drift {
+    from {
+      transform: translateY(0%) scale(1);
+    }
+
+    to {
+      transform: translateY(30%) scale(1.25);
+    }
+  }
 </style>

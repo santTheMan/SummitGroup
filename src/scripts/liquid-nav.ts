@@ -146,6 +146,7 @@ export function initLiquidNav() {
     moving: false,
     split: false,
     placed: false,
+    tapAt: -Infinity, // when a link was last tapped (performance.now), for the arrival ripple
     w: 0,
     h: 0,
     visible: true,
@@ -226,7 +227,11 @@ export function initLiquidNav() {
       s.a.v = s.b.v = 0;
       s.sy.s = 1;
       s.sats = [];
-    } else {
+    } else if (s.placed) {
+      // Only once the drop has been placed. Before any link has been current (the hero and
+      // About) it has no target: its two bodies sat against the bar's wall, bounced off it
+      // every frame and were never still, so the water redrew 60 times a second with
+      // nothing to show.
       bodies.forEach((B, i) => {
         const lead = i === s.lead;
         const k = lead ? 210 : 72;
@@ -281,7 +286,11 @@ export function initLiquidNav() {
     if (Math.abs(s.visT - s.vis) > 0.01) still = false;
     if (s.moving && still) {
       s.moving = false;
-      if (!s.reduce && s.vis > 0.5) s.rips.push({ x: T.x, y: T.cy, age: 0, amp: s.split ? 1.2 : 0.7 });
+      // The arrival ripple answers a tap. A move the page's scrolling caused settles quietly,
+      // so the water is still again as soon as the drop lands.
+      if (now - s.tapAt < 1500 && !s.reduce && s.vis > 0.5) {
+        s.rips.push({ x: T.x, y: T.cy, age: 0, amp: s.split ? 1.2 : 0.7 });
+      }
     }
     s.rips.forEach((p) => (p.age += dt));
     s.rips = s.rips.filter((p) => p.age < 2.4);
@@ -416,6 +425,7 @@ export function initLiquidNav() {
   };
   items.forEach((item) =>
     item.addEventListener('click', () => {
+      s.tapAt = performance.now();
       play(item);
       if (item !== trigger) {
         pinned = item;

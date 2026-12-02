@@ -6,8 +6,9 @@ import { animate, inView, scopeMotion, scroll, stagger, type AnimationSequence }
  * has no reduced-motion preference: if that changes, Motion stops it all and
  * restores inline styles, and the CSS pre-states are switched off.
  *
- * Scroll-linked work (panel tilt, hero glow, statement, footer wordmark)
- * uses scroll(animate()), which runs on the browser's ScrollTimeline where it can.
+ * Scroll-linked work: the panel's tilt and the hero glow are CSS view timelines where the
+ * browser has them (Hero.astro) and scroll(animate()) from script elsewhere. The statement
+ * and the footer wordmark always use scroll(animate()) from script (see plans/004).
  */
 declare global {
   interface Window {
@@ -33,9 +34,12 @@ scopeMotion(
     animate('.hero-fade', { opacity: [0, 1], y: [18, 0] }, { duration: 0.8, delay: stagger(0.08, { startDelay: 0.35 }), ease: out });
     animate('.device-wrap', { opacity: [0, 1], y: [120, 0] }, { duration: 1.2, delay: 0.45, ease: out });
 
-    /* The panel lies back, and stands up as it scrolls into view */
+    /* The panel lies back, and stands up as it scrolls into view. Where the browser has view
+       timelines this is CSS (Hero.astro), which moves with the scroll itself; this is the
+       script version for the rest. */
+    const nativeTimelines = CSS.supports('animation-timeline: view()');
     const deviceWrap = $('.device-wrap');
-    if (deviceWrap) {
+    if (deviceWrap && !nativeTimelines) {
       const phone = matchMedia('(max-width: 45rem)').matches;
       scroll(animate('.device', { rotateX: [phone ? 12 : 26, 0], scale: [phone ? 0.96 : 0.9, 1] }, { ease: 'linear' }), {
         target: deviceWrap,
@@ -125,7 +129,7 @@ scopeMotion(
     }
 
     const hero = $('.hero');
-    if (hero) {
+    if (hero && !nativeTimelines) {
       scroll(animate('.hero-glow', { y: ['0%', '30%'], scale: [1, 1.25] }, { ease: 'linear' }), {
         target: hero,
         offset: ['start start', 'end start'],
@@ -191,26 +195,17 @@ scopeMotion(
       inView(map, () => void requestAnimationFrame(() => map.removeAttribute('data-pending')), { amount: 0.35 });
     }
 
-    /* Placements heatmap: a column wave, each day settling from slightly small and low (bklit's entrance) */
+    /* Placements heatmap: revealed left to right in one wipe. One animation on the grid,
+       not two on each day: 538 days made 1,076 animations and dropped frames as the chart
+       scrolled in. The wipe itself is CSS (Heatmap.astro, [data-wave]); this arms it and
+       starts it. The observer watches the grid's wrapper, because a fully clipped element
+       never counts as in view. */
     const heatmap = $('[data-hm]');
-    if (heatmap && below(heatmap)) {
-      const cells = $$('i[data-c]', heatmap);
-      const cols = Number(getComputedStyle(heatmap).getPropertyValue('--cols')) || 1;
-      const delays = cells.map((cell) => {
-        const t = Number(cell.dataset.c) / cols;
-        return (1 - (1 - t) ** 2) * 0.9 + Number(cell.dataset.r) * 0.014;
-      });
-      animate(cells, { opacity: 0, transform: 'translateY(3px) scale(0.86)' }, { duration: 0 });
-      inView(
-        heatmap,
-        () =>
-          void animate(
-            cells,
-            { opacity: 1, transform: 'translateY(0px) scale(1)' },
-            { duration: 0.45, ease: out, delay: (i: number) => delays[i] ?? 0 },
-          ),
-        { amount: 0.3 },
-      );
+    const heatmapBox = heatmap?.parentElement;
+    if (heatmap && heatmapBox && below(heatmap)) {
+      heatmap.setAttribute('data-wave', 'pre');
+      heatmap.addEventListener('animationend', () => heatmap.removeAttribute('data-wave'), { once: true });
+      inView(heatmapBox, () => heatmap.setAttribute('data-wave', 'in'), { amount: 0.3 });
     }
 
 
@@ -269,6 +264,7 @@ scopeMotion(
     return () => {
       html.dataset.motion = 'off';
       $('[data-map]')?.removeAttribute('data-pending');
+      $('[data-hm]')?.removeAttribute('data-wave');
       endStory?.();
     };
   },

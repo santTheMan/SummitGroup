@@ -418,6 +418,12 @@ const answers = talentNote.options.map((o) => {
     .toggle:has(button:active) .toggle-knob {
       scale: none;
     }
+
+    /* The answers cross-fade in place; no sideways slide */
+    .answer[data-answer='role'][hidden],
+    .answer[data-answer='training'][hidden] {
+      transform: none;
+    }
   }
 
   @media (prefers-reduced-transparency: reduce) {
@@ -432,11 +438,6 @@ const answers = talentNote.options.map((o) => {
       background: var(--paper);
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
-    }
-
-    .answer,
-    .answer[hidden] {
-      transform: none;
     }
   }
 </style>

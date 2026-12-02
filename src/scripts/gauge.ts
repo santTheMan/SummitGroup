@@ -98,15 +98,6 @@ export function setGauge(el: HTMLElement, value: number, valueText?: string) {
   sweep(el, state, value);
 }
 
-/** Empties a gauge and sweeps it back up to its current value. */
-export function replayGauge(el: HTMLElement) {
-  const state = stateOf(el);
-  state.sweep?.stop();
-  state.value.jump(0);
-  render(el, state, 0);
-  sweep(el, state, Number(el.dataset.value ?? 0), 0.15);
-}
-
 /** Empties every gauge and sweeps it to its value when it first comes into view. */
 export function initGauges(root: ParentNode = document) {
   const gauges = Array.from(root.querySelectorAll<HTMLElement>('[data-gauge]'));
